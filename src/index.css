@@ -601,6 +601,15 @@ ul { list-style: none; }
 }
 .submit-btn:disabled { opacity: 0.5; }
 
+.form-error {
+  background: #fdecea;
+  color: #c0392b;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
 /* ── Modals ────────────────────────────────────────────────────────────────── */
 .modal-overlay {
   position: fixed;

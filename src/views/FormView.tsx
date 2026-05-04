@@ -21,11 +21,21 @@ interface Props {
 }
 
 function toLocalDatetimeValue(isoString: string): string {
-  return isoString.slice(0, 16);
+  const d = new Date(isoString);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function fromLocalDatetimeValue(value: string): string {
-  return new Date(value).toISOString();
+  // Append seconds so Safari parses correctly
+  const d = new Date(value.length === 16 ? value + ":00" : value);
+  if (isNaN(d.getTime())) throw new Error("Invalid date — please pick a date and time.");
+  return d.toISOString();
+}
+
+function newTagId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
 export function FormView({ initial, tags, onAddTag, onSave, onCancel }: Props) {
@@ -46,8 +56,8 @@ export function FormView({ initial, tags, onAddTag, onSave, onCancel }: Props) {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [removeExistingImage, setRemoveExistingImage] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Inline new-tag state
   const [newTagEmoji, setNewTagEmoji] = useState("🏷️");
   const [newTagName, setNewTagName] = useState("");
 
@@ -67,11 +77,11 @@ export function FormView({ initial, tags, onAddTag, onSave, onCancel }: Props) {
     );
   }
 
-  function handleAddTag(e: React.FormEvent) {
+  function handleAddTag(e: React.MouseEvent | React.KeyboardEvent) {
     e.preventDefault();
     if (!newTagName.trim()) return;
     const tag: Tag = {
-      id: crypto.randomUUID(),
+      id: newTagId(),
       name: newTagName.trim(),
       emoji: newTagEmoji || "🏷️",
     };
@@ -83,40 +93,49 @@ export function FormView({ initial, tags, onAddTag, onSave, onCancel }: Props) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !targetDate) return;
+    if (!title.trim()) { setError("Please enter a title."); return; }
+    if (!targetDate) { setError("Please pick a date and time."); return; }
+
     setSaving(true);
+    setError(null);
 
-    let backgroundImageId = initial?.backgroundImageId ?? null;
+    try {
+      let backgroundImageId = initial?.backgroundImageId ?? null;
 
-    if (removeExistingImage && backgroundImageId) {
-      await deleteImage(backgroundImageId);
-      backgroundImageId = null;
+      if (removeExistingImage && backgroundImageId) {
+        await deleteImage(backgroundImageId);
+        backgroundImageId = null;
+      }
+
+      const data: CountdownFormData = {
+        title: title.trim(),
+        targetDate: fromLocalDatetimeValue(targetDate),
+        color,
+        emoji,
+        backgroundImageId,
+        tags: selectedTags,
+        repeatsYearly,
+        birthYear: repeatsYearly && birthYear ? parseInt(birthYear, 10) : null,
+      };
+
+      await onSave(data, imageFile);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setSaving(false);
     }
-
-    const data: CountdownFormData = {
-      title: title.trim(),
-      targetDate: fromLocalDatetimeValue(targetDate),
-      color,
-      emoji,
-      backgroundImageId,
-      tags: selectedTags,
-      repeatsYearly,
-      birthYear: repeatsYearly && birthYear ? parseInt(birthYear, 10) : null,
-    };
-
-    await onSave(data, imageFile);
-    setSaving(false);
   }
 
   return (
     <div className="form-view">
       <div className="form-header">
-        <button className="icon-btn" onClick={onCancel}>✕</button>
+        <button type="button" className="icon-btn" onClick={onCancel}>✕</button>
         <h2>{isEditing ? "Edit Countdown" : "New Countdown"}</h2>
         <div />
       </div>
 
       <form className="form-body" onSubmit={handleSubmit}>
+        {error && <p className="form-error">{error}</p>}
+
         {/* Icon */}
         <label className="form-label">Icon</label>
         <div className="emoji-grid">
@@ -148,7 +167,6 @@ export function FormView({ initial, tags, onAddTag, onSave, onCancel }: Props) {
           placeholder="e.g. Disneyland Trip"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          required
         />
 
         {/* Date */}
@@ -159,7 +177,6 @@ export function FormView({ initial, tags, onAddTag, onSave, onCancel }: Props) {
           type="datetime-local"
           value={targetDate}
           onChange={(e) => setTargetDate(e.target.value)}
-          required
         />
 
         {/* Color */}
@@ -243,13 +260,13 @@ export function FormView({ initial, tags, onAddTag, onSave, onCancel }: Props) {
         )}
 
         {/* Inline new tag creation */}
-        <div className="inline-tag-form" onSubmit={handleAddTag}>
+        <div className="inline-tag-form">
           <input
             type="text"
             className="emoji-custom"
             value={newTagEmoji}
             onChange={(e) => setNewTagEmoji(e.target.value || "🏷️")}
-            title="Tag emoji — tap to open emoji keyboard"
+            title="Tap to pick an emoji"
           />
           <input
             type="text"
@@ -257,7 +274,7 @@ export function FormView({ initial, tags, onAddTag, onSave, onCancel }: Props) {
             placeholder="New tag name…"
             value={newTagName}
             onChange={(e) => setNewTagName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddTag(e as unknown as React.FormEvent); } }}
+            onKeyDown={(e) => { if (e.key === "Enter") handleAddTag(e); }}
           />
           <button
             type="button"

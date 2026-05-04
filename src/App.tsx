@@ -12,7 +12,10 @@ type View =
   | { type: "form"; editId?: string };
 
 function newId() {
-  return crypto.randomUUID();
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
 export default function App() {
@@ -39,7 +42,7 @@ export default function App() {
     );
   }
 
-  async function handleSave(data: CountdownFormData, imageFile: File | null) {
+  async function handleSave(data: CountdownFormData, imageFile: File | null): Promise<void> {
     if (view.type !== "form") return;
 
     let backgroundImageId = data.backgroundImageId;
