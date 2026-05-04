@@ -562,6 +562,17 @@ ul { list-style: none; }
   gap: 8px;
 }
 
+.inline-tag-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.inline-tag-name {
+  flex: 1;
+}
+
 .form-toggle-row {
   display: flex;
   align-items: center;

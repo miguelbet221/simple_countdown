@@ -15,21 +15,20 @@ const PRESET_EMOJIS = [
 interface Props {
   initial?: Countdown;
   tags: Tag[];
+  onAddTag: (tag: Tag) => void;
   onSave: (data: CountdownFormData, imageFile: File | null) => Promise<void>;
   onCancel: () => void;
 }
 
 function toLocalDatetimeValue(isoString: string): string {
-  // Input[type=datetime-local] needs "YYYY-MM-DDTHH:mm"
   return isoString.slice(0, 16);
 }
 
 function fromLocalDatetimeValue(value: string): string {
-  // Store as full ISO string
   return new Date(value).toISOString();
 }
 
-export function FormView({ initial, tags, onSave, onCancel }: Props) {
+export function FormView({ initial, tags, onAddTag, onSave, onCancel }: Props) {
   const isEditing = !!initial;
 
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -47,6 +46,11 @@ export function FormView({ initial, tags, onSave, onCancel }: Props) {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [removeExistingImage, setRemoveExistingImage] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Inline new-tag state
+  const [newTagEmoji, setNewTagEmoji] = useState("🏷️");
+  const [newTagName, setNewTagName] = useState("");
+
   const fileRef = useRef<HTMLInputElement>(null);
 
   function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -54,14 +58,27 @@ export function FormView({ initial, tags, onSave, onCancel }: Props) {
     if (!file) return;
     setImageFile(file);
     setRemoveExistingImage(false);
-    const url = URL.createObjectURL(file);
-    setImagePreview(url);
+    setImagePreview(URL.createObjectURL(file));
   }
 
   function toggleTag(id: string) {
     setSelectedTags((prev) =>
       prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
     );
+  }
+
+  function handleAddTag(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTagName.trim()) return;
+    const tag: Tag = {
+      id: crypto.randomUUID(),
+      name: newTagName.trim(),
+      emoji: newTagEmoji || "🏷️",
+    };
+    onAddTag(tag);
+    setSelectedTags((prev) => [...prev, tag.id]);
+    setNewTagName("");
+    setNewTagEmoji("🏷️");
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -76,8 +93,6 @@ export function FormView({ initial, tags, onSave, onCancel }: Props) {
       backgroundImageId = null;
     }
 
-    const fileToSave = imageFile;
-
     const data: CountdownFormData = {
       title: title.trim(),
       targetDate: fromLocalDatetimeValue(targetDate),
@@ -89,7 +104,7 @@ export function FormView({ initial, tags, onSave, onCancel }: Props) {
       birthYear: repeatsYearly && birthYear ? parseInt(birthYear, 10) : null,
     };
 
-    await onSave(data, fileToSave);
+    await onSave(data, imageFile);
     setSaving(false);
   }
 
@@ -102,7 +117,7 @@ export function FormView({ initial, tags, onSave, onCancel }: Props) {
       </div>
 
       <form className="form-body" onSubmit={handleSubmit}>
-        {/* Emoji picker */}
+        {/* Icon */}
         <label className="form-label">Icon</label>
         <div className="emoji-grid">
           {PRESET_EMOJIS.map((e) => (
@@ -119,7 +134,6 @@ export function FormView({ initial, tags, onSave, onCancel }: Props) {
             type="text"
             className="emoji-custom"
             placeholder="✏️"
-            maxLength={2}
             value={PRESET_EMOJIS.includes(emoji) ? "" : emoji}
             onChange={(e) => setEmoji(e.target.value || "📅")}
           />
@@ -212,23 +226,48 @@ export function FormView({ initial, tags, onSave, onCancel }: Props) {
         </div>
 
         {/* Tags */}
+        <label className="form-label">Tags</label>
         {tags.length > 0 && (
-          <>
-            <label className="form-label">Tags</label>
-            <div className="tag-selector">
-              {tags.map((t) => (
-                <button
-                  type="button"
-                  key={t.id}
-                  className={`tag-chip tag-chip--toggle${selectedTags.includes(t.id) ? " tag-chip--active" : ""}`}
-                  onClick={() => toggleTag(t.id)}
-                >
-                  {t.emoji} {t.name}
-                </button>
-              ))}
-            </div>
-          </>
+          <div className="tag-selector">
+            {tags.map((t) => (
+              <button
+                type="button"
+                key={t.id}
+                className={`tag-chip tag-chip--toggle${selectedTags.includes(t.id) ? " tag-chip--active" : ""}`}
+                onClick={() => toggleTag(t.id)}
+              >
+                {t.emoji} {t.name}
+              </button>
+            ))}
+          </div>
         )}
+
+        {/* Inline new tag creation */}
+        <div className="inline-tag-form" onSubmit={handleAddTag}>
+          <input
+            type="text"
+            className="emoji-custom"
+            value={newTagEmoji}
+            onChange={(e) => setNewTagEmoji(e.target.value || "🏷️")}
+            title="Tag emoji — tap to open emoji keyboard"
+          />
+          <input
+            type="text"
+            className="form-input inline-tag-name"
+            placeholder="New tag name…"
+            value={newTagName}
+            onChange={(e) => setNewTagName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddTag(e as unknown as React.FormEvent); } }}
+          />
+          <button
+            type="button"
+            className="pill-btn"
+            onClick={handleAddTag}
+            disabled={!newTagName.trim()}
+          >
+            Add
+          </button>
+        </div>
 
         {/* Repeats yearly */}
         <div className="form-toggle-row">

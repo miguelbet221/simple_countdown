@@ -4,7 +4,6 @@ import type { SortOption } from "../types";
 import { CountdownCard } from "../components/CountdownCard";
 import { TagsModal } from "./TagsModal";
 import { SortModal } from "./SortModal";
-import { ImportExportModal } from "./ImportExportModal";
 
 interface Props {
   countdowns: Countdown[];
@@ -15,7 +14,6 @@ interface Props {
   onAddTag: (tag: Tag) => void;
   onDeleteTag: (id: string) => void;
   onSortChange: (opt: SortOption) => void;
-  onImport: (countdowns: Countdown[], tags: Tag[]) => Promise<void>;
 }
 
 export function ListView({
@@ -27,12 +25,10 @@ export function ListView({
   onAddTag,
   onDeleteTag,
   onSortChange,
-  onImport,
 }: Props) {
   const [activeTag, setActiveTag] = useState<string | "all">("all");
   const [showTagsModal, setShowTagsModal] = useState(false);
   const [showSortModal, setShowSortModal] = useState(false);
-  const [showIEModal, setShowIEModal] = useState(false);
 
   const filtered =
     activeTag === "all"
@@ -44,9 +40,6 @@ export function ListView({
       <div className="list-topbar">
         <button className="pill-btn" onClick={() => setShowSortModal(true)}>
           Sort
-        </button>
-        <button className="pill-btn" onClick={() => setShowIEModal(true)}>
-          Import / Export
         </button>
       </div>
 
@@ -112,14 +105,6 @@ export function ListView({
           current={sortOrder}
           onChange={onSortChange}
           onClose={() => setShowSortModal(false)}
-        />
-      )}
-      {showIEModal && (
-        <ImportExportModal
-          countdowns={countdowns}
-          tags={tags}
-          onImport={onImport}
-          onClose={() => setShowIEModal(false)}
         />
       )}
     </div>

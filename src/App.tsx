@@ -27,7 +27,6 @@ export default function App() {
     addTag,
     removeTag,
     updateSortOrder,
-    replaceAll,
   } = useCountdowns();
 
   const [view, setView] = useState<View>({ type: "list" });
@@ -89,7 +88,6 @@ export default function App() {
         onAddTag={addTag}
         onDeleteTag={removeTag}
         onSortChange={updateSortOrder}
-        onImport={replaceAll}
       />
     );
   }
@@ -119,6 +117,7 @@ export default function App() {
       <FormView
         initial={editing}
         tags={tags}
+        onAddTag={addTag}
         onSave={handleSave}
         onCancel={() =>
           setView(
